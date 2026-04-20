@@ -76,14 +76,18 @@ def cancel_sl_tp_orders(pair: str) -> None:
 
 def fetch_bars(symbol: str, tf: str = TIMEFRAME, n: int = NUM_BARS) -> list[dict]:
     """Fetch bars from mainnet (real market data)."""
+    from exchange_cli.bybit import (
+        KLINE_INTERVAL_1MINUTE, KLINE_INTERVAL_5MINUTE, KLINE_INTERVAL_15MINUTE,
+        KLINE_INTERVAL_1HOUR, KLINE_INTERVAL_4HOUR, KLINE_INTERVAL_1DAY,
+    )
     client = get_client(mainnet=True)
     tf_map = {
-        "1m": client.KLINE_INTERVAL_1MINUTE,
-        "5m": client.KLINE_INTERVAL_5MINUTE,
-        "15m": client.KLINE_INTERVAL_15MINUTE,
-        "1h": client.KLINE_INTERVAL_1HOUR,
-        "4h": client.KLINE_INTERVAL_4HOUR,
-        "1d": client.KLINE_INTERVAL_1DAY,
+        "1m": KLINE_INTERVAL_1MINUTE,
+        "5m": KLINE_INTERVAL_5MINUTE,
+        "15m": KLINE_INTERVAL_15MINUTE,
+        "1h": KLINE_INTERVAL_1HOUR,
+        "4h": KLINE_INTERVAL_4HOUR,
+        "1d": KLINE_INTERVAL_1DAY,
     }
     klines = client.get_klines(symbol=symbol, interval=tf_map[tf], limit=n)
     bars = []
