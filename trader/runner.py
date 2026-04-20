@@ -269,55 +269,25 @@ def run(dry_run: bool = True) -> dict:
 
             # Get exchange info for lot size and min notional (testnet)
             step_size = 0.001
+            decimals = 3
             min_notional = 5.0
             max_qty = 0
             try:
-                _client = get_client(mainnet=False)  # testnet for execution rules
-                info = _client.get_symbol_info(pair)
-                if not info:
-                    # Fallback to mainnet if testnet symbol info unavailable
-                    _client = get_client(mainnet=True)
-                    info = _client.get_symbol_info(pair)
-                for f in info['filters']:
-                    if f['filterType'] == 'LOT_SIZE':
-                        step_size = float(f['stepSize'])
-                    elif f['filterType'] == 'MIN_NOTIONAL':
-                        min_notional = float(f['minNotional'])
-                    elif f['filterType'] == 'MAX_QTY':
-                        max_qty = float(f['maxQty'])
-
-                # Round qty to lot step size
-                qty_int = round(qty / step_size)
-                qty = qty_int * step_size
-                # Handle scientific notation in step_size (e.g. 1e-05)
+                import requests as _req
+                _resp = _req.get('https://api-demo-testnet.bybit.com/v5/market/instruments-info',
+                                params={'category': 'spot', 'symbol': pair}, timeout=10)
+                _inst = _resp.json().get('result', {}).get('list', [{}])[0]
+                _lot = _inst.get('lotSizeFilter', {})
+                step_size = float(_lot.get('basePrecision', '0.001'))
+                min_notional = float(_lot.get('minOrderAmt', '5'))
+                max_qty = float(_lot.get('maxMarketOrderQty', _lot.get('maxOrderQty', '0')))
+                # Calculate decimals from step_size
                 step_str = f"{step_size:.10f}".rstrip('0').rstrip('.')
                 decimals = len(step_str.split('.')[-1]) if '.' in step_str else 0
-                # Fix floating point precision (e.g. 14782.479999999 → 14782.480)
-                qty = float(f"{qty:.{decimals}f}")
-
-                # Cap at max qty per order
-                if max_qty > 0 and qty > max_qty:
-                    qty = max_qty
-                    print(f"  ⚠️ Qty capped at {max_qty} (exchange max)")
-
-                # Fix #5: lot size → zero qty guard
-                if qty < step_size:
-                    print(f"  ❌ Quantity {qty} below minimum lot size {step_size}")
-                    result["risk_reason"] = "qty_below_lot_minimum"
-                    results.append(result)
-                    continue
-
-                # Fix #6: min notional check
-                order_value = qty * price
-                if order_value < min_notional:
-                    print(f"  ❌ Order value ${order_value:.2f} below minimum ${min_notional}")
-                    result["risk_reason"] = "below_min_notional"
-                    results.append(result)
-                    continue
             except Exception as e:
                 print(f"  ⚠️ Could not get symbol info: {e}")
 
-            # Fix #2: sell without position check
+            # Sell: adjust qty to actual held balance FIRST
             if side == "sell":
                 asset = PAIR_ASSETS.get(pair)
                 if asset:
@@ -330,6 +300,49 @@ def run(dry_run: bool = True) -> dict:
                         results.append(result)
                         continue
 
+            # NOW round qty to lot step size (after balance adjustment)
+            # Round DOWN for sells to avoid insufficient balance
+            if side == "sell":
+                qty = int(qty / step_size) * step_size
+            else:
+                qty = round(qty / step_size) * step_size
+            qty = float(f"{qty:.{decimals}f}")
+
+            # Dust check: skip tiny residuals
+            if qty < step_size:
+                print(f"  ❌ Quantity {qty} below minimum lot size {step_size} (dust)")
+                result["risk_reason"] = "qty_below_lot_minimum"
+                results.append(result)
+                continue
+
+            # Min notional check
+            order_value = qty * price
+            if order_value < min_notional:
+                print(f"  ❌ Order value ${order_value:.2f} below minimum ${min_notional}")
+                result["risk_reason"] = "below_min_notional"
+                results.append(result)
+                continue
+
+            # Split into chunks if exceeds max qty per order
+            extra_chunks = []
+            if max_qty > 0 and qty > max_qty:
+                remaining = qty
+                chunk_orders = []
+                while remaining > step_size:
+                    chunk = min(remaining, max_qty)
+                    chunk = float(f"{chunk:.{decimals}f}")
+                    chunk_orders.append(chunk)
+                    remaining = round(remaining - chunk, 10)
+                if not chunk_orders:
+                    print(f"  ❌ Quantity {qty} too small after capping")
+                    result["risk_reason"] = "qty_below_lot_minimum"
+                    results.append(result)
+                    continue
+                qty = chunk_orders[0]
+                extra_chunks = chunk_orders[1:] if len(chunk_orders) > 1 else []
+                if extra_chunks:
+                    print(f"  ⚠️ Qty {qty + sum(extra_chunks):.{decimals}f} split into {len(chunk_orders)} orders (max {max_qty})")
+
             atr_val = signal.get("atr_value", 0.0)
             order = Order(pair=pair, side=side, qty=qty, price=price, atr=atr_val)
             risk = check_risk(positions, order, total_value, usdt_available)
@@ -341,10 +354,23 @@ def run(dry_run: bool = True) -> dict:
                 print(f"  ✅ Risk ok | SL: {risk['stop_loss']} | TP: {risk['take_profit']}")
                 try:
                     client = get_client()
-                    if side == "buy":
-                        order_res = client.order_market_buy(symbol=pair, quantity=qty)
-                    else:
-                        order_res = client.order_market_sell(symbol=pair, quantity=qty)
+                    all_chunks = [qty] + (extra_chunks if 'extra_chunks' in dir() else [])
+                    total_executed_qty = 0
+                    first_order_res = None
+
+                    for i, chunk_qty in enumerate(all_chunks):
+                        if side == "buy":
+                            order_res = client.order_market_buy(symbol=pair, quantity=chunk_qty)
+                        else:
+                            order_res = client.order_market_sell(symbol=pair, quantity=chunk_qty)
+                        total_executed_qty += chunk_qty
+                        if i == 0:
+                            first_order_res = order_res
+                        else:
+                            print(f"  ✅ Chunk {i+1}: {side} {chunk_qty} {pair}")
+
+                    qty = total_executed_qty
+                    order_res = first_order_res
 
                     trade_entry = {
                         "pair": pair,
