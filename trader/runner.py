@@ -438,8 +438,8 @@ def run(dry_run: bool = True) -> dict:
                             side, pair, qty, price,
                             signal.get("confidence", ""),
                             signal.get("rationale", ""),
-                            trade_entry.get("stop_loss", 0),
-                            trade_entry.get("take_profit", 0),
+                            trade_entry.get("stop_loss", 0) if side == "buy" else 0,
+                            trade_entry.get("take_profit", 0) if side == "buy" else 0,
                             source=trade_entry.get("source", "cron"),
                         )
                     except Exception:
