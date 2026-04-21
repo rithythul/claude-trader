@@ -44,7 +44,7 @@ def notify_trade(action: str, pair: str, qty: float, price: float,
     sl_line = f" | SL: ${sl:,.2f}" if sl else ""
     tp_line = f" | TP: ${tp:,.2f}" if tp else ""
     msg = f"{emoji} **{action.upper()}** {qty:,.4f} {pair} @ ${price:,.2f} (conf: {confidence}){sl_line}{tp_line}\n📊 {rationale} [{source}]"
-    send_discord(msg)
+    return send_discord(msg)
 
 
 def notify_circuit_breaker(loss_usdt: float, capital_usdt: float) -> None:

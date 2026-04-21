@@ -455,7 +455,7 @@ def _run_impl(dry_run: bool = True) -> dict:
 
                     # Discord notification for individual trade
                     try:
-                        notify_trade(
+                        _notif_ok = notify_trade(
                             side, pair, qty, price,
                             signal.get("confidence", ""),
                             signal.get("rationale", ""),
@@ -463,8 +463,9 @@ def _run_impl(dry_run: bool = True) -> dict:
                             trade_entry.get("take_profit", 0) if side == "buy" else 0,
                             source=trade_entry.get("source", "cron"),
                         )
-                    except Exception:
-                        pass
+                        print(f"  📤 Notification sent: {_notif_ok}")
+                    except Exception as _ne:
+                        print(f"  ⚠️ Notification failed: {_ne}")
 
                     if side == "buy":
                         engine.record_entry(pair)
