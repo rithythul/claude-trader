@@ -151,6 +151,27 @@ def run(dry_run: bool = True) -> dict:
     Returns:
         Summary dict with all signals and actions
     """
+    try:
+        _run_impl(dry_run=dry_run)
+    except Exception as e:
+        # Log error to #troubleshooting and save notification for ExecStartPost
+        import traceback
+        error_msg = f"❌ **Runner Error**: {type(e).__name__}: {e}\n```\n{traceback.format_exc()[-500:]}\n```"
+        from trader.discord_notify import send_dev
+        send_dev(error_msg)
+        save_notification(f"⚠️ Runner crashed: {type(e).__name__}: {e}")
+        raise  # Re-raise so systemd sees the failure
+
+
+def _run_impl(dry_run: bool = True) -> dict:
+    """Implementation of run() — separated for top-level error handling.
+
+    Args:
+        dry_run: if True, don't execute trades
+
+    Returns:
+        Summary dict with all signals and actions
+    """
     _load_sl_tp_orders()  # Load persisted SL/TP orders
 
     # Circuit breaker check
@@ -537,8 +558,7 @@ def run(dry_run: bool = True) -> dict:
         for t in executed_trades:
             emoji = "🟢" if t["action"] == "buy" else "🔴"
             lines.append(f"{emoji} {t['action'].upper()} {t['qty']:,.4f} {t['pair']} @ ${t['price']:,.2f} — {t.get('rationale', '')[:50]}")
-        from trader.notify import save_notification as _save
-        _save("\n".join(lines))
+        save_notification("\n".join(lines))
 
     # ── Daily review (once per day at end of cycle) ─────────────────────
     current_hour_utc = datetime.now(timezone.utc).hour
