@@ -148,7 +148,70 @@ class StrategyEngine:
         except Exception:
             regime = "mean_revert"
 
-        # ── 3. Regime filter ────────────────────────────────────────────────
+        # ── 3. ADX strength filter (before regime filter) ─────────────────────
+        # Extract ADX from regime detection
+        adx_val = 0.0
+        try:
+            from exchange_cli.bybit import get_client
+            client = get_client(mainnet=True)
+            klines_4h = client.get_klines(symbol=pair, interval=client.KLINE_INTERVAL_4HOUR, limit=50)
+            bars_4h = [{"close": float(k[4]), "high": float(k[2]), "low": float(k[3])} for k in klines_4h]
+
+            # Compute ADX inline (extracted from detect_regime)
+            closes_4h = pd.Series([b["close"] for b in bars_4h])
+            highs_4h = pd.Series([b["high"] for b in bars_4h])
+            lows_4h = pd.Series([b["low"] for b in bars_4h])
+
+            prev_high = highs_4h.shift(1)
+            prev_low = lows_4h.shift(1)
+            plus_dm = (highs_4h - prev_high).clip(lower=0)
+            minus_dm = (prev_low - lows_4h).clip(lower=0)
+            tr = pd.concat([
+                highs_4h - lows_4h,
+                (highs_4h - closes_4h.shift(1)).abs(),
+                (lows_4h - closes_4h.shift(1)).abs()
+            ], axis=1).max(axis=1)
+
+            atr_14 = tr.ewm(alpha=1 / 14, min_periods=14).mean()
+            plus_di = 100 * (plus_dm.ewm(alpha=1 / 14, min_periods=14).mean() / atr_14.replace(0, 1e-10))
+            minus_di = 100 * (minus_dm.ewm(alpha=1 / 14, min_periods=14).mean() / atr_14.replace(0, 1e-10))
+            di_diff = (plus_di - minus_di).abs()
+            di_sum = plus_di + minus_di
+            adx_series = 100 * (di_diff / di_sum.replace(0, 1e-10)).ewm(alpha=1 / 14, min_periods=14).mean()
+            adx_val = float(adx_series.iloc[-1]) if len(adx_series) > 0 else 0.0
+        except Exception:
+            adx_val = 0.0
+
+        min_adx = p.get("min_adx_for_trade", 18)
+        if adx_val > 0 and adx_val < min_adx:
+            return {
+                "pair": pair,
+                "action": "hold",
+                "confidence": 0.0,
+                "signal_details": {
+                    "regime": "weak_trend",
+                    "adx": round(adx_val, 2),
+                    "crsi": f"{crsi_val:.1f}" if crsi_val == crsi_val else "nan",
+                    "bb": bb_signal,
+                    "macd": macd_sig,
+                    "momentum": mom_sig,
+                    "kronos": "skipped",
+                    "trend": "neutral",
+                    "atr": round(atr_val, 4),
+                },
+                "suggested_qty": 0.0,
+                "suggested_usdt": 0.0,
+                "current_price": float(closes.iloc[-1]),
+                "rsi": float(crsi_val) if crsi_val == crsi_val else 0.0,
+                "ma_signal": "n/a",
+                "raw_score": 0.0,
+                "rationale": f"adx_too_low: {adx_val:.1f} < {min_adx}",
+                "kronos_predicted_close": None,
+                "stop_loss": 0.0,
+                "take_profit": 0.0,
+            }
+
+        # ── 4. Regime filter ────────────────────────────────────────────────
         if regime in ('quiet', 'volatile_chop'):
             return {
                 "pair": pair,
@@ -225,11 +288,11 @@ class StrategyEngine:
             scores['momentum'] = 0.0
             details['momentum'] = f"neutral(z={mom_z:.2f})"
 
-        # ── 5. Regime-dependent weights ─────────────────────────────────────
+        # ── 6. Regime-dependent weights ─────────────────────────────────────
         if regime == 'trending':
             weights = {'bb': 0.30, 'macd': 0.25, 'momentum': 0.30, 'crsi': 0.15}
-        else:  # mean_revert
-            weights = {'crsi': 0.35, 'bb': 0.25, 'macd': 0.20, 'momentum': 0.20}
+        else:  # mean_revert — emphasize CRSI+BB, demote MACD/momentum
+            weights = {'crsi': 0.50, 'bb': 0.30, 'macd': 0.10, 'momentum': 0.10}
 
         composite = sum(scores[k] * weights[k] for k in weights)
 
@@ -291,16 +354,19 @@ class StrategyEngine:
             action, confidence = "sell", "low"
             rationale = f"sell_squeeze_breakout(composite={composite:.3f})"
 
-        # ── 8. Trend filter → position size modifier ────────────────────────
+        # ── 8. HARD trend filter — blocks counter-trend trades ────────────────
         trend = self.get_trend_filter(pair)
         details["trend"] = trend
-        trend_modifier = 1.0
-        if trend == "bearish" and action == "buy":
-            trend_modifier = 0.5
-            rationale += " | counter-trend: size halved"
-        elif trend == "bullish" and action == "sell":
-            trend_modifier = 0.5
-            rationale += " | counter-trend: size halved"
+
+        # Block counter-trend trades entirely (not just reduce size)
+        if action == "buy" and trend == "bearish":
+            action = "hold"
+            rationale = f"trend_filter_bearish_blocks_buy"
+            confidence = "blocked"
+        elif action == "sell" and trend == "bullish":
+            action = "hold"
+            rationale = f"trend_filter_bullish_blocks_sell"
+            confidence = "blocked"
 
         # ── 9. Cooldown ─────────────────────────────────────────────────────
         if action == "buy":
@@ -310,6 +376,28 @@ class StrategyEngine:
             if last and now - last < timedelta(hours=cooldown_hours):
                 action = "hold"
                 rationale = f"cooldown_active ({cooldown_hours}h)"
+
+        # ── 9.5. Minimum hold time — prevents whipsaw exits ─────────────────
+        HOLD_FILE = Path(__file__).parent.parent / "trades" / "entry_times.json"
+        min_hold_bars = p.get("min_hold_bars", 4)  # 4 × 15min = 60min minimum
+        min_hold_time = timedelta(minutes=min_hold_bars * 15)
+
+        if action in ("buy", "sell"):
+            now_ts = timestamp if timestamp else datetime.now(timezone.utc)
+
+            # Load entry times from disk
+            entry_times = {}
+            if HOLD_FILE.exists():
+                try:
+                    with open(HOLD_FILE) as f:
+                        entry_times = {k: datetime.fromisoformat(v) for k, v in json.load(f).items()}
+                except (json.JSONDecodeError, ValueError):
+                    pass
+
+            last_entry = entry_times.get(pair)
+            if last_entry and (now_ts - last_entry) < min_hold_time:
+                action = "hold"
+                rationale = f"min_hold_time_active ({min_hold_bars} bars)"
 
         # ── 10. Position sizing (volatility-adjusted) ───────────────────────
         current_price = float(closes.iloc[-1])
@@ -326,7 +414,7 @@ class StrategyEngine:
             base_pct = 4.0
 
         conf_mult = {"high": 1.0, "medium": 0.75, "low": 0.5}.get(confidence, 0.5)
-        position_pct = base_pct * conf_mult * trend_modifier
+        position_pct = base_pct * conf_mult  # removed trend_modifier — we block instead
 
         active_capital = p.get("active_capital_usdt", 0)
         sizing_base = min(available_usdt, active_capital) if active_capital > 0 else available_usdt
@@ -341,10 +429,10 @@ class StrategyEngine:
         # Fill details
         details["regime"] = regime
         details["atr"] = round(atr_val, 4)
+        details["adx"] = round(adx_val, 2) if adx_val > 0 else 0
         details["squeeze"] = squeeze_active
         details["composite"] = round(composite, 3)
         details["confidence"] = confidence
-        details["trend_modifier"] = trend_modifier
 
         conf_score = {"high": 0.8, "medium": 0.5, "low": 0.25}.get(confidence, 0.0)
         if action == "hold":
@@ -372,9 +460,27 @@ class StrategyEngine:
         }
 
     def record_entry(self, pair: str, timestamp: datetime | None = None) -> None:
-        """Record entry time for cooldown tracking."""
-        self.last_entry[pair] = timestamp if timestamp else datetime.now(timezone.utc)
+        """Record entry time for cooldown and minimum hold time tracking."""
+        ts = timestamp if timestamp else datetime.now(timezone.utc)
+        self.last_entry[pair] = ts
         self._save_cooldown()
+
+        # Also save to entry_times.json for minimum hold time check
+        HOLD_FILE = Path(__file__).parent.parent / "trades" / "entry_times.json"
+        HOLD_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+        entry_times = {}
+        if HOLD_FILE.exists():
+            try:
+                with open(HOLD_FILE) as f:
+                    entry_times = json.load(f)
+            except (json.JSONDecodeError, ValueError):
+                pass
+
+        entry_times[pair] = ts.isoformat()
+
+        with open(HOLD_FILE, "w") as f:
+            json.dump(entry_times, f)
 
     def _load_cooldown(self) -> None:
         """Load cooldown state from disk."""
@@ -393,3 +499,17 @@ class StrategyEngine:
         data = {k: v.isoformat() for k, v in self.last_entry.items()}
         with open(COOLDOWN_FILE, "w") as f:
             json.dump(data, f)
+
+    def clear_entry_time(self, pair: str) -> None:
+        """Clear entry time for a pair when position is closed."""
+        HOLD_FILE = Path(__file__).parent.parent / "trades" / "entry_times.json"
+        if HOLD_FILE.exists():
+            try:
+                with open(HOLD_FILE) as f:
+                    entry_times = json.load(f)
+                if pair in entry_times:
+                    del entry_times[pair]
+                    with open(HOLD_FILE, "w") as f:
+                        json.dump(entry_times, f)
+            except (json.JSONDecodeError, ValueError):
+                pass

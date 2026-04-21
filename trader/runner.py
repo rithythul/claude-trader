@@ -471,6 +471,8 @@ def _run_impl(dry_run: bool = True) -> dict:
                         engine.record_entry(pair)
                         usdt_available -= qty * price
                     else:
+                        # Clear entry time on sell to allow re-entry after legitimate exit
+                        engine.clear_entry_time(pair)
                         usdt_available += qty * price
 
                     # Fix #4: re-fetch actual balance after trade
