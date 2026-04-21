@@ -14,21 +14,20 @@
   "atr_sl_mult": 1.5,
   "atr_tp_mult": 3.0,
   "max_sl_pct": 0.04,
-  "composite_threshold_buy": 0.45,
-  "composite_threshold_sell": -0.45,
-  "composite_threshold_strong_buy": 0.70,
-  "composite_threshold_strong_sell": -0.70,
+  "composite_threshold_buy": 0.35,
+  "composite_threshold_sell": -0.35,
+  "composite_threshold_strong_buy": 0.7,
+  "composite_threshold_strong_sell": -0.7,
   "min_adx_for_trade": 18,
   "min_hold_bars": 4,
-  "cooldown_hours": 4,
-  "squeeze_threshold": 0.20,
+  "cooldown_hours": 2,
+  "squeeze_threshold": 0.2,
   "max_positions": 5,
   "max_exposure_pct": 50.0,
   "max_position_pct_low_vol": 5.0,
   "max_position_pct_med_vol": 4.0,
   "max_position_pct_high_vol": 3.0,
-  "base_trade_usdt": 2000.0,
-  "cooldown_hours": 2,
+  "base_trade_usdt": 3000,
   "active_capital_usdt": 10000.0,
   "circuit_breaker_daily_pct": 0.03,
   "trailing_stop_after_pct": 1.5,
@@ -43,9 +42,22 @@
   "kronos_model": "kronos-small",
   "kronos_timeout_seconds": 30,
   "volatility_groups": {
-    "low": ["BTCUSDT", "ETHUSDT", "BNBUSDT"],
-    "medium": ["SOLUSDT", "XRPUSDT", "DOTUSDT", "NEARUSDT"],
-    "high": ["SUIUSDT", "ADAUSDT", "APTUSDT"]
+    "low": [
+      "BTCUSDT",
+      "ETHUSDT",
+      "BNBUSDT"
+    ],
+    "medium": [
+      "SOLUSDT",
+      "XRPUSDT",
+      "DOTUSDT",
+      "NEARUSDT"
+    ],
+    "high": [
+      "SUIUSDT",
+      "ADAUSDT",
+      "APTUSDT"
+    ]
   },
   "_version": 3,
   "_last_updated": "2026-04-20T14:19:00Z",
