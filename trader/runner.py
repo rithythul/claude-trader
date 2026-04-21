@@ -531,16 +531,28 @@ def run(dry_run: bool = True) -> dict:
     print(f"  Trades executed: {len(executed_trades)}")
     print(f"  Mode: {'DRY RUN' if dry_run else 'LIVE'}")
 
+    # Write summary notification for ExecStartPost
+    if executed_trades:
+        lines = [f"📋 **Cycle Summary** ({datetime.now(timezone.utc).strftime('%H:%M UTC')})"]
+        for t in executed_trades:
+            emoji = "🟢" if t["action"] == "buy" else "🔴"
+            lines.append(f"{emoji} {t['action'].upper()} {t['qty']:,.4f} {t['pair']} @ ${t['price']:,.2f} — {t.get('rationale', '')[:50]}")
+        from trader.notify import save_notification
+        save_notification("\n".join(lines))
+
     # ── Daily review (once per day at end of cycle) ─────────────────────
     current_hour_utc = datetime.now(timezone.utc).hour
-    if current_hour_utc == 23:  # Run review at ~23:00 UTC (6:00 AM Cambodia)
-        try:
-            review = generate_review()
-            review_text = format_review_discord(review)
-            print(f"\n📋 Daily Review:\n{review_text}")
-            notify_review(review_text)
-        except Exception as e:
-            print(f"  ⚠️ Review failed: {e}")
+    if current_hour_utc >= 23:  # Run review once after 23:00 UTC (6:00 AM Cambodia)
+        _review_flag = TRADES_DIR / f".review_sent_{datetime.now(timezone.utc).strftime('%Y-%m-%d')}"
+        if not _review_flag.exists():
+            try:
+                review = generate_review()
+                review_text = format_review_discord(review)
+                print(f"\n📋 Daily Review:\n{review_text}")
+                notify_review(review_text)
+                _review_flag.touch()
+            except Exception as e:
+                print(f"  ⚠️ Review failed: {e}")
 
     return portfolio_state
 

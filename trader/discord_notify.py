@@ -77,3 +77,21 @@ def notify_error(error: str, context: str = "") -> None:
     """Post error alert to #troubleshooting."""
     msg = f"⚠️ **Error** {context}: {error}"
     send_dev(msg)
+
+
+def main() -> None:
+    if not NOTIFICATION_FILE.exists():
+        sys.exit(0)
+    message = NOTIFICATION_FILE.read_text().strip()
+    if not message or "HEARTBEAT_OK" in message:
+        sys.exit(0)
+    success = send_discord(message)
+    if success:
+        NOTIFICATION_FILE.write_text("")
+    else:
+        print(f"Failed to send notification")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
