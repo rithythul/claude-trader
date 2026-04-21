@@ -542,7 +542,7 @@ def run(dry_run: bool = True) -> dict:
 
     # ── Daily review (once per day at end of cycle) ─────────────────────
     current_hour_utc = datetime.now(timezone.utc).hour
-    if current_hour_utc >= 17:  # Run review once after 17:00 UTC (midnight Cambodia)
+    if current_hour_utc >= 1:  # Run review once after 01:00 UTC (8:00 AM Cambodia)
         _review_flag = TRADES_DIR / f".review_sent_{datetime.now(timezone.utc).strftime('%Y-%m-%d')}"
         if not _review_flag.exists():
             try:
