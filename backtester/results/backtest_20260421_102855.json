@@ -1,0 +1,230 @@
+{
+  "params": {
+    "starting_capital": 50000.0,
+    "max_position_pct": 0.2,
+    "max_exposure_pct": 0.55,
+    "fee_pct": 0.001,
+    "slippage_pct": 0.0005,
+    "sl_pct": 0.03,
+    "tp_pct": 0.06
+  },
+  "period": {
+    "start": "2025-10-22T03:00:00+00:00",
+    "end": "2026-04-20T02:45:00+00:00"
+  },
+  "train_stats": {
+    "total_trades": 273,
+    "win_rate": 24.2,
+    "win_rate_ci": [
+      24.5,
+      24.5
+    ],
+    "total_pnl": -15176.72,
+    "pnl_pct": -30.35,
+    "avg_win": 6.0,
+    "avg_loss": -2.99,
+    "profit_factor": 0.63,
+    "max_drawdown": 44.47,
+    "sharpe": -2.8,
+    "final_capital": 29459.31
+  },
+  "test_stats": {
+    "total_trades": 54,
+    "win_rate": 33.3,
+    "win_rate_ci": [
+      34.3,
+      34.6
+    ],
+    "total_pnl": -913.18,
+    "pnl_pct": -1.83,
+    "avg_win": 5.25,
+    "avg_loss": -2.86,
+    "profit_factor": 0.91,
+    "max_drawdown": 7.79,
+    "sharpe": -1.06,
+    "final_capital": 47611.27
+  },
+  "per_pair": {
+    "BTCUSDT": {
+      "total_trades": 1,
+      "win_rate": 100.0,
+      "win_rate_ci": [
+        40.5,
+        80.2
+      ],
+      "total_pnl": 14.79,
+      "pnl_pct": 0.03,
+      "avg_win": 0.15,
+      "avg_loss": 0,
+      "profit_factor": 0,
+      "max_drawdown": 0.08,
+      "sharpe": -0.0,
+      "final_capital": 49999.79
+    },
+    "ETHUSDT": {
+      "total_trades": 0,
+      "win_rate": 0,
+      "total_pnl": 0,
+      "sharpe": 0,
+      "max_drawdown": 0
+    },
+    "SOLUSDT": {
+      "total_trades": 0,
+      "win_rate": 0,
+      "total_pnl": 0,
+      "sharpe": 0,
+      "max_drawdown": 0
+    },
+    "XRPUSDT": {
+      "total_trades": 0,
+      "win_rate": 0,
+      "total_pnl": 0,
+      "sharpe": 0,
+      "max_drawdown": 0
+    },
+    "BNBUSDT": {
+      "total_trades": 0,
+      "win_rate": 0,
+      "total_pnl": 0,
+      "sharpe": 0,
+      "max_drawdown": 0
+    },
+    "SUIUSDT": {
+      "total_trades": 0,
+      "win_rate": 0,
+      "total_pnl": 0,
+      "sharpe": 0,
+      "max_drawdown": 0
+    },
+    "AAVEUSDT": {
+      "total_trades": 1,
+      "win_rate": 100.0,
+      "win_rate_ci": [
+        40.5,
+        80.2
+      ],
+      "total_pnl": 106.23,
+      "pnl_pct": 0.21,
+      "avg_win": 1.06,
+      "avg_loss": 0,
+      "profit_factor": 0,
+      "max_drawdown": 0.45,
+      "sharpe": 0.35,
+      "final_capital": 50091.23
+    },
+    "LINKUSDT": {
+      "total_trades": 1,
+      "win_rate": 100.0,
+      "win_rate_ci": [
+        40.5,
+        80.2
+      ],
+      "total_pnl": 21.86,
+      "pnl_pct": 0.04,
+      "avg_win": 0.22,
+      "avg_loss": 0,
+      "profit_factor": 0,
+      "max_drawdown": 0.07,
+      "sharpe": 0.16,
+      "final_capital": 50006.86
+    },
+    "ADAUSDT": {
+      "total_trades": 50,
+      "win_rate": 28.0,
+      "win_rate_ci": [
+        29.4,
+        29.7
+      ],
+      "total_pnl": -2208.4,
+      "pnl_pct": -4.42,
+      "avg_win": 6.0,
+      "avg_loss": -2.95,
+      "profit_factor": 0.78,
+      "max_drawdown": 9.26,
+      "sharpe": -1.67,
+      "final_capital": 46368.69
+    },
+    "FETUSDT": {
+      "total_trades": 1,
+      "win_rate": 0.0,
+      "win_rate_ci": [
+        19.8,
+        59.5
+      ],
+      "total_pnl": -85.55,
+      "pnl_pct": -0.17,
+      "avg_win": 0,
+      "avg_loss": -0.86,
+      "profit_factor": 0.0,
+      "max_drawdown": 0.28,
+      "sharpe": -0.96,
+      "final_capital": 49899.45
+    },
+    "DOTUSDT": {
+      "total_trades": 0,
+      "win_rate": 0,
+      "total_pnl": 0,
+      "sharpe": 0,
+      "max_drawdown": 0
+    },
+    "APTUSDT": {
+      "total_trades": 0,
+      "win_rate": 0,
+      "total_pnl": 0,
+      "sharpe": 0,
+      "max_drawdown": 0
+    },
+    "NEARUSDT": {
+      "total_trades": 1,
+      "win_rate": 0.0,
+      "win_rate_ci": [
+        19.8,
+        59.5
+      ],
+      "total_pnl": -51.66,
+      "pnl_pct": -0.1,
+      "avg_win": 0,
+      "avg_loss": -0.52,
+      "profit_factor": 0.0,
+      "max_drawdown": 0.15,
+      "sharpe": -1.2,
+      "final_capital": 49933.34
+    }
+  },
+  "parameter_stability": {
+    "default": {
+      "total_trades": 56,
+      "win_rate": 35.7,
+      "win_rate_ci": [
+        36.5,
+        36.7
+      ],
+      "total_pnl": -1675.93,
+      "pnl_pct": -3.35,
+      "avg_win": 4.61,
+      "avg_loss": -3.0,
+      "profit_factor": 0.84,
+      "max_drawdown": 8.53,
+      "sharpe": -1.48,
+      "final_capital": 46802.94
+    },
+    "perturbed": {
+      "total_trades": 59,
+      "win_rate": 35.6,
+      "win_rate_ci": [
+        36.4,
+        36.6
+      ],
+      "total_pnl": -767.05,
+      "pnl_pct": -1.53,
+      "avg_win": 4.98,
+      "avg_loss": -2.94,
+      "profit_factor": 0.93,
+      "max_drawdown": 8.38,
+      "sharpe": -1.08,
+      "final_capital": 47595.06
+    },
+    "delta_pct": 54.23138197896093,
+    "overfit_flag": true
+  }
+}

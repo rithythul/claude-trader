@@ -537,8 +537,8 @@ def run(dry_run: bool = True) -> dict:
         for t in executed_trades:
             emoji = "🟢" if t["action"] == "buy" else "🔴"
             lines.append(f"{emoji} {t['action'].upper()} {t['qty']:,.4f} {t['pair']} @ ${t['price']:,.2f} — {t.get('rationale', '')[:50]}")
-        from trader.notify import save_notification
-        save_notification("\n".join(lines))
+        from trader.notify import save_notification as _save
+        _save("\n".join(lines))
 
     # ── Daily review (once per day at end of cycle) ─────────────────────
     current_hour_utc = datetime.now(timezone.utc).hour
