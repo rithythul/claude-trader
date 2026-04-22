@@ -13,6 +13,9 @@ TRADE_CHANNEL = "1495630671635415111"  # #ai-trader
 DEV_CHANNEL = "1495804866482667620"    # #troubleshooting
 QUEUE_FILE = Path(__file__).parent.parent / "trades" / ".notification_queue.jsonl"
 
+import brain
+brain.init_db()  # Ensure DB exists on import
+
 
 def _enqueue(channel_id: str, message: str) -> None:
     """Append notification to queue file for OpenClaw agent to pick up."""
@@ -24,6 +27,14 @@ def _enqueue(channel_id: str, message: str) -> None:
     }
     with open(QUEUE_FILE, "a") as f:
         f.write(json.dumps(entry) + "\n")
+
+    # Audit log to brain
+    brain.log_notification(
+        channel=channel_id,
+        message=message,
+        method="message_tool",
+        delivered=False,  # Will be updated when agent confirms
+    )
 
 
 def send_discord(message: str, channel_id: str = TRADE_CHANNEL) -> bool:

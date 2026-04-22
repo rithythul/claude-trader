@@ -24,6 +24,9 @@ from trader.log import TRADES_DIR, log_trade, save_portfolio_state
 from trader.notify import format_summary, save_notification
 from trader.discord_notify import notify_circuit_breaker, notify_trade, notify_review
 
+import brain
+brain.init_db()  # Ensure DB exists on import
+
 PAIRS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "SUIUSDT", "ADAUSDT", "DOTUSDT", "APTUSDT", "NEARUSDT"]
 PAIR_ASSETS = {
     "BTCUSDT": "BTC", "ETHUSDT": "ETH", "SOLUSDT": "SOL",
@@ -451,6 +454,7 @@ def _run_impl(dry_run: bool = True) -> dict:
                     trade_entry["tp_order_id"] = tp_order_id
 
                     log_trade(trade_entry)
+                    brain.log_trade(trade_entry)  # Also log to SQLite brain
                     executed_trades.append(trade_entry)
 
                     # Discord notification for individual trade
