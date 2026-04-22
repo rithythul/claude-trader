@@ -1,4 +1,8 @@
-"""Flush notification queue — sends queued messages via openclaw CLI."""
+"""Flush notification queue — wake the OpenClaw agent to post via message tool.
+
+The openclaw message send CLI doesn't deliver visible messages to users.
+Instead, we concatenate all pending messages and send a single system event
+that wakes the agent. The agent then reads the queue and posts via message tool."""
 import json
 import subprocess
 import sys
@@ -9,28 +13,23 @@ QUEUE_FILE = Path(__file__).parent.parent / "trades" / ".notification_queue.json
 if not QUEUE_FILE.exists():
     sys.exit(0)
 
-lines = QUEUE_FILE.read_text().strip().split("\n")
-sent = 0
-remaining = []
+content = QUEUE_FILE.read_text().strip()
+if not content:
+    sys.exit(0)
 
-for line in lines:
-    if not line.strip():
-        continue
-    try:
-        entry = json.loads(line)
-        ch = entry["channel"]
-        msg = entry["message"]
-        result = subprocess.run(
-            ["openclaw", "message", "send", "--channel", "discord",
-             "--target", ch, "--message", msg],
-            capture_output=True, text=True, timeout=30,
-        )
-        if result.returncode == 0:
-            sent += 1
-        else:
-            remaining.append(line)
-    except Exception:
-        remaining.append(line)
+count = sum(1 for line in content.split("\n") if line.strip())
 
-QUEUE_FILE.write_text("\n".join(remaining) + "\n" if remaining else "")
-print(f"Flushed {sent} notifications")
+# Send a system event to wake the agent — it will read and flush the queue
+result = subprocess.run(
+    ["openclaw", "system", "event", "--text",
+     f"trade-notify: {count} pending trade notification(s) in queue. Read ~/workspace/claude-trader/trades/.notification_queue.jsonl and post each to the target channel using the message tool. Then clear the file.",
+     "--mode", "now"],
+    capture_output=True, text=True, timeout=15,
+)
+
+if result.returncode == 0:
+    print(f"Woke agent for {count} notification(s)")
+else:
+    # Fallback: try CLI send (may not be visible but better than nothing)
+    print(f"Event failed (rc={result.returncode}), messages still in queue")
+    sys.exit(1)
